@@ -1,34 +1,82 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+    Navigate,
+    Outlet,
+    Route,
+    Routes,
+    useLocation,
+    useNavigate,
+} from "react-router-dom";
 import { BookOpen, Loader2 } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
-import Navigation, { type PageType } from "../components/navigation";
+import Navigation from "../components/navigation";
 import Navbar from "../components/navbar";
-import ChecklistPage from "../components/checklist-page";
-import ProblemsPage from "../components/problems-page";
-import AiHelperPage from "../components/ai-helper-page";
-import IntroductionPage from "../components/introduction-page";
-import AdminDiagnosticsPage from "../components/admin-diagnostics-page";
-import AuthPage from "../components/auth-page";
-import LandingPage from "../components/landing-page";
+import { PageContainer, StateMessage } from "../components/common";
 import { useAuth } from "../contexts/auth-context";
 
-type PublicView = "landing" | "login" | "register";
+const ChecklistPage = lazy(() => import("../components/checklist-page"));
+const ProblemsPage = lazy(() => import("../components/problems-page"));
+const AiHelperPage = lazy(() => import("../components/ai-helper-page"));
+const IntroductionPage = lazy(() => import("../components/introduction-page"));
+const AdminDiagnosticsPage = lazy(
+    () => import("../components/admin-diagnostics-page")
+);
+const AuthPage = lazy(() => import("../components/auth-page"));
+const LandingPage = lazy(() => import("../components/landing-page"));
 
-function AuthenticatedApp() {
-    const { user } = useAuth();
-    const isAdmin = user?.role === "Admin";
-    const [currentPage, setCurrentPage] = useState<PageType>("introduction");
+interface LocationState {
+    from?: string;
+}
+
+function PageLoadingFallback({ fullScreen = false }: { fullScreen?: boolean }) {
+    const { t } = useTranslation();
+
+    return (
+        <div
+            role="status"
+            className={
+                fullScreen
+                    ? "flex min-h-screen items-center justify-center bg-background px-4 text-foreground"
+                    : "flex min-h-[50vh] items-center justify-center px-4 text-foreground"
+            }
+        >
+            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-5 py-3.5 text-sm font-medium text-muted-foreground shadow-sm">
+                <Loader2
+                    className="h-4 w-4 animate-spin text-primary"
+                    aria-hidden="true"
+                />
+                <span>{t("common.loadingPage")}</span>
+            </div>
+        </div>
+    );
+}
+
+function NotFoundPage() {
+    const { t } = useTranslation();
+    const navigate = useNavigate();
+
+    return (
+        <PageContainer className="py-10">
+            <StateMessage
+                variant="empty"
+                title={t("common.notFoundTitle")}
+                description={t("common.notFoundDesc")}
+                actionLabel={t("common.backToHome")}
+                onAction={() => navigate("/intro")}
+            />
+        </PageContainer>
+    );
+}
+
+function AuthenticatedLayout() {
     const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
     return (
         <div className="flex h-screen overflow-hidden bg-background text-foreground">
             <Navigation
-                currentPage={currentPage}
-                setCurrentPage={setCurrentPage}
                 isSidebarOpen={isSidebarOpen}
                 isMobileMenuOpen={isMobileMenuOpen}
                 onCloseMobileMenu={() => setIsMobileMenuOpen(false)}
@@ -42,85 +90,35 @@ function AuthenticatedApp() {
                 />
 
                 <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
-                    <AnimatePresence mode="wait">
-                        {currentPage === "introduction" && (
-                            <motion.div
-                                key="introduction"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                <IntroductionPage onNavigate={setCurrentPage} />
-                            </motion.div>
-                        )}
-                        {currentPage === "checklist" && (
-                            <motion.div
-                                key="checklist"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                <ChecklistPage />
-                            </motion.div>
-                        )}
-                        {currentPage === "problems" && (
-                            <motion.div
-                                key="problems"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                <ProblemsPage />
-                            </motion.div>
-                        )}
-                        {currentPage === "ai-helper" && (
-                            <motion.div
-                                key="ai-helper"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                <AiHelperPage />
-                            </motion.div>
-                        )}
-                        {currentPage === "admin-diagnostics" && (
-                            <motion.div
-                                key="admin-diagnostics"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                transition={{ duration: 0.2 }}
-                            >
-                                {isAdmin ? (
-                                    <AdminDiagnosticsPage />
-                                ) : (
-                                    <IntroductionPage
-                                        onNavigate={setCurrentPage}
-                                    />
-                                )}
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
+                    <Suspense fallback={<PageLoadingFallback />}>
+                        <Outlet />
+                    </Suspense>
                 </main>
             </div>
         </div>
     );
 }
 
+function resolvePostAuthRedirect(state: unknown): string {
+    const from = (state as LocationState | null)?.from;
+    if (
+        typeof from === "string" &&
+        from.startsWith("/") &&
+        !from.startsWith("//") &&
+        from !== "/" &&
+        from !== "/login" &&
+        from !== "/register"
+    ) {
+        return from;
+    }
+    return "/intro";
+}
+
 export default function App() {
     const { t } = useTranslation();
-    const { isAuthenticated, isLoading } = useAuth();
-    const [publicView, setPublicView] = useState<PublicView>("landing");
-
-    useEffect(() => {
-        if (isAuthenticated) {
-            setPublicView("landing");
-        }
-    }, [isAuthenticated]);
+    const { isAuthenticated, isLoading, sessionError, retrySession, user } = useAuth();
+    const location = useLocation();
+    const isAdmin = user?.role === "Admin";
 
     if (isLoading) {
         return (
@@ -146,23 +144,87 @@ export default function App() {
         );
     }
 
-    if (!isAuthenticated) {
-        if (publicView === "landing") {
-            return (
-                <LandingPage
-                    onOpenAuth={(mode) => setPublicView(mode)}
-                />
-            );
-        }
-
+    if (sessionError) {
         return (
-            <AuthPage
-                key={publicView}
-                initialMode={publicView}
-                onBackToLanding={() => setPublicView("landing")}
-            />
+            <main className="flex min-h-screen items-center justify-center bg-background px-4">
+                <StateMessage
+                    variant="error"
+                    title={t("auth.sessionCheckError")}
+                    description={sessionError}
+                    actionLabel={t("common.retry")}
+                    onAction={retrySession}
+                />
+            </main>
         );
     }
 
-    return <AuthenticatedApp />;
+    if (!isAuthenticated) {
+        const loginRedirect = (
+            <Navigate
+                to="/login"
+                state={{ from: location.pathname + location.search }}
+                replace
+            />
+        );
+
+        return (
+            <Suspense fallback={<PageLoadingFallback fullScreen />}>
+                <Routes>
+                    <Route path="/" element={<LandingPage />} />
+                    <Route
+                        path="/login"
+                        element={<AuthPage key="login" initialMode="login" />}
+                    />
+                    <Route
+                        path="/register"
+                        element={
+                            <AuthPage key="register" initialMode="register" />
+                        }
+                    />
+                    <Route path="/intro" element={loginRedirect} />
+                    <Route path="/problems" element={loginRedirect} />
+                    <Route path="/checklist" element={loginRedirect} />
+                    <Route path="/ai-helper" element={loginRedirect} />
+                    <Route path="/admin/diagnostics" element={loginRedirect} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+            </Suspense>
+        );
+    }
+
+    const redirectTarget = resolvePostAuthRedirect(location.state);
+
+    return (
+        <Routes>
+            <Route
+                path="/"
+                element={<Navigate to={redirectTarget} replace />}
+            />
+            <Route
+                path="/login"
+                element={<Navigate to={redirectTarget} replace />}
+            />
+            <Route
+                path="/register"
+                element={<Navigate to={redirectTarget} replace />}
+            />
+            <Route element={<AuthenticatedLayout />}>
+                <Route path="/intro" element={<IntroductionPage />} />
+                <Route path="/problems" element={<ProblemsPage />} />
+                <Route path="/checklist" element={<ChecklistPage />} />
+                <Route path="/ai-helper" element={<AiHelperPage />} />
+                <Route
+                    path="/admin/diagnostics"
+                    element={
+                        isAdmin ? (
+                            <AdminDiagnosticsPage />
+                        ) : (
+                            <Navigate to="/intro" replace />
+                        )
+                    }
+                />
+                <Route path="*" element={<NotFoundPage />} />
+            </Route>
+        </Routes>
+    );
 }

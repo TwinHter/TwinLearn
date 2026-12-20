@@ -5,6 +5,7 @@ using Application.Exceptions;
 using Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers;
 
@@ -59,6 +60,7 @@ public class AuthController(AuthService authService) : ControllerBase
 
     [HttpPost("logout")]
     [Authorize]
+    [DisableRateLimiting]
     public async Task<IActionResult> Logout()
     {
         var userId = User.GetUserId();

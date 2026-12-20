@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Application.Interfaces;
 using Core.Constants;
 using Core.Models;
@@ -10,81 +11,69 @@ public class GeminiService_v2(HttpClient httpClient, IConfiguration configuratio
 {
     private readonly string _baseUrl = configuration["ExternalServices:AiUrl"]
                                       ?? throw new ArgumentNullException("ExternalServices:AiUrl is missing");
-    public async Task<GeminiServiceResult> CheckSyntaxAsync(string prompt, string? context = null)
+
+    public Task<GeminiServiceResult> CheckSyntaxAsync(string prompt, string? context = null) =>
+        SendLlmRequestAsync(prompt, context, AiTaskType.SYNTAX_CHECK_LLM);
+
+    public Task<GeminiServiceResult> TaskSolverAsync(string prompt, string? context = null) =>
+        SendLlmRequestAsync(prompt, context, AiTaskType.TASK_SOLVER_LLM);
+
+    private async Task<GeminiServiceResult> SendLlmRequestAsync(string prompt, string? context, string taskType)
     {
         var payload = new
         {
             content = prompt,
             context = context,
-            task_type = AiTaskType.SYNTAX_CHECK_LLM
+            task_type = taskType
         };
-        var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/llm", payload);
-        if (!response.IsSuccessStatusCode)
-        {
-            return new GeminiServiceResult
-            {
-                IsSuccess = false,
-                ErrorMessage = $"Error: {response.StatusCode}",
-                ProcessingTimeMs = 0
-            };
-        }
-        var aiResponse = await response.Content.ReadFromJsonAsync<Models.GeminiResponseDto>();
-        if (aiResponse == null)
-        {
-            return new GeminiServiceResult
-            {
-                IsSuccess = false,
-                ErrorMessage = "Failed to parse response from Gemini API.",
-                ProcessingTimeMs = 0
-            };
-        }
 
-        return new GeminiServiceResult
+        try
         {
-            IsSuccess = (aiResponse.Error == null) ? true : false,
-            ErrorMessage = aiResponse.Error,
-            ResponseText = aiResponse.Result,
-            ModelVersionUsed = aiResponse.AiModel,
-            ProcessingTimeMs = aiResponse.ProcessingTimeMs
-        };
-    }
+            using var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/llm", payload);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new GeminiServiceResult
+                {
+                    IsSuccess = false,
+                    ErrorMessage = $"Error: {response.StatusCode}",
+                    ProcessingTimeMs = 0
+                };
+            }
 
-    public async Task<GeminiServiceResult> TaskSolverAsync(string prompt, string? context = null)
-    {
-        var payload = new
-        {
-            content = prompt,
-            context = context,
-            task_type = AiTaskType.TASK_SOLVER_LLM
-        };
-        var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/llm", payload);
-        if (!response.IsSuccessStatusCode)
+            var aiResponse = await response.Content.ReadFromJsonAsync<Models.GeminiResponseDto>();
+            if (aiResponse == null)
+            {
+                return new GeminiServiceResult
+                {
+                    IsSuccess = false,
+                    ErrorMessage = "Failed to parse response from Gemini API.",
+                    ProcessingTimeMs = 0
+                };
+            }
+
+            var isSuccess = string.IsNullOrWhiteSpace(aiResponse.Error) && !string.IsNullOrWhiteSpace(aiResponse.Result);
+
+            return new GeminiServiceResult
+            {
+                IsSuccess = isSuccess,
+                ErrorMessage = isSuccess
+                    ? null
+                    : (!string.IsNullOrWhiteSpace(aiResponse.Error)
+                        ? aiResponse.Error
+                        : "AI service returned an empty response."),
+                ResponseText = aiResponse.Result ?? string.Empty,
+                ModelVersionUsed = aiResponse.AiModel,
+                ProcessingTimeMs = aiResponse.ProcessingTimeMs
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             return new GeminiServiceResult
             {
                 IsSuccess = false,
-                ErrorMessage = $"Error: {response.StatusCode}",
+                ErrorMessage = $"AI upstream unavailable: {ex.Message}",
                 ProcessingTimeMs = 0
             };
         }
-        var aiResponse = await response.Content.ReadFromJsonAsync<Models.GeminiResponseDto>();
-        if (aiResponse == null)
-        {
-            return new GeminiServiceResult
-            {
-                IsSuccess = false,
-                ErrorMessage = "Failed to parse response from Gemini API.",
-                ProcessingTimeMs = 0
-            };
-        }
-
-        return new GeminiServiceResult
-        {
-            IsSuccess = (aiResponse.Error == null) ? true : false,
-            ErrorMessage = aiResponse.Error,
-            ResponseText = aiResponse.Result,
-            ModelVersionUsed = aiResponse.AiModel,
-            ProcessingTimeMs = aiResponse.ProcessingTimeMs
-        };
     }
 }

@@ -1,4 +1,5 @@
 using System.Text;
+using Api.Configuration;
 using Application.Constants;
 using Application.Interfaces;
 using Application.Mappings;
@@ -7,6 +8,7 @@ using Infrastructure.Data;
 using Infrastructure.Repositories;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -116,6 +118,9 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
+builder.Services.AddApiRateLimiting(builder.Configuration);
+
 var corsAllowedOriginsRaw = builder.Configuration["Cors:AllowedOrigins"];
 var allowedOrigins = corsAllowedOriginsRaw?
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -132,11 +137,12 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
              .AllowAnyHeader()
              .AllowAnyMethod()
-             .WithExposedHeaders("X-Trace-Id");
+             .WithExposedHeaders("X-Trace-Id", "Retry-After");
     });
 });
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseCors("AllowReactApp");
 app.UseMiddleware<Api.Middleware.RequestLoggingMiddleware>();
 // Configure the HTTP request pipeline.
@@ -180,11 +186,21 @@ if (!isHttpOnlyContainer)
 }
 
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 // Liveness endpoint used by Docker deployment health checks.
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).DisableRateLimiting();
 
-app.MapControllers();
+// Apply general rate limit as default without overwriting endpoint-level [EnableRateLimiting] / [DisableRateLimiting].
+app.MapControllers().Add(endpointBuilder =>
+{
+    var hasExplicitPolicy = endpointBuilder.Metadata.OfType<EnableRateLimitingAttribute>().Any() ||
+                            endpointBuilder.Metadata.OfType<DisableRateLimitingAttribute>().Any();
+    if (!hasExplicitPolicy)
+    {
+        endpointBuilder.Metadata.Add(new EnableRateLimitingAttribute(RateLimitingOptions.GeneralPolicy));
+    }
+});
 
 app.Run();

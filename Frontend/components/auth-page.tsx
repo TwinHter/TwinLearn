@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { isAxiosError } from "axios";
-import { toast } from "sonner";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, BookOpen, Loader2, Lock, Mail, User } from "lucide-react";
 import {
     Card,
@@ -38,6 +37,8 @@ export default function AuthPage({
 }: AuthPageProps) {
     const { t } = useTranslation();
     const { login, register } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
 
     const authTabs: readonly SegmentedTabOption<AuthMode>[] = [
         { value: "login", label: t("auth.loginTab") },
@@ -59,6 +60,10 @@ export default function AuthPage({
         setErrorMessage(null);
         setPassword("");
         setConfirmPassword("");
+        navigate(nextMode === "login" ? "/login" : "/register", {
+            replace: true,
+            state: location.state,
+        });
     };
 
     const validateForm = (): string | null => {
@@ -98,7 +103,6 @@ export default function AuthPage({
         const validationError = validateForm();
         if (validationError) {
             setErrorMessage(validationError);
-            toast.error(validationError);
             return;
         }
 
@@ -124,12 +128,6 @@ export default function AuthPage({
                     : MESSAGES.auth.registerFailed
             );
             setErrorMessage(msg);
-            const alreadyToasted =
-                isAxiosError(err) &&
-                (!err.response || err.response.status >= 500);
-            if (!alreadyToasted) {
-                toast.error(msg);
-            }
         } finally {
             setIsSubmitting(false);
         }
@@ -148,20 +146,20 @@ export default function AuthPage({
             />
 
             {/* Back to Landing Button */}
-            {onBackToLanding && (
-                <div className="absolute top-4 left-4 z-10">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={onBackToLanding}
-                        className="gap-1.5 rounded-xl text-muted-foreground hover:text-foreground"
-                    >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        <span>{t("auth.backToLanding")}</span>
-                    </Button>
-                </div>
-            )}
+            <div className="absolute top-4 left-4 z-10">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                        onBackToLanding ? onBackToLanding() : navigate("/")
+                    }
+                    className="gap-1.5 rounded-xl text-muted-foreground hover:text-foreground"
+                >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>{t("auth.backToLanding")}</span>
+                </Button>
+            </div>
 
             {/* Compact Language & Theme Controls */}
             <div className="absolute top-4 right-4 z-10 flex items-center gap-2">

@@ -26,7 +26,11 @@
     "switchLanguage": "Chuyển ngôn ngữ sang {{language}}",
     "languageEn": "Tiếng Anh",
     "languageVi": "Tiếng Việt",
-    "viewDetails": "Xem chi tiết"
+    "viewDetails": "Xem chi tiết",
+    "notFoundTitle": "Không tìm thấy trang",
+    "notFoundDesc": "Trang bạn đang tìm không tồn tại hoặc bạn không có quyền truy cập.",
+    "backToHome": "Về trang chủ",
+    "loadingPage": "Đang tải trang..."
   },
   "nav": {
     "brand": "TwinLearn",
@@ -75,6 +79,7 @@
     "switchToRegister": "Đăng ký ngay",
     "switchToLogin": "Đăng nhập",
     "loadingSession": "Đang kiểm tra phiên đăng nhập...",
+    "sessionCheckError": "Không thể xác minh phiên đăng nhập",
     "backToLanding": "Về trang chủ",
     "messages": {
       "loginSuccess": "Đăng nhập thành công",
@@ -370,7 +375,9 @@
       "contextPrefix": "Ngữ cảnh bài tập",
       "askPlaceholder": "Đặt câu hỏi về bài tập này...",
       "send": "Gửi",
-      "emptyState": "Đặt một câu hỏi về bài tập này để bắt đầu."
+      "emptyState": "Đặt một câu hỏi về bài tập này để bắt đầu.",
+      "analyzeButton": "Phân tích bằng AI",
+      "promptHint": "Nhấn bên dưới để nhận phân tích và gợi ý giải bài từ Trợ lý AI."
     }
   },
   "difficulty": {
@@ -391,8 +398,13 @@
       "CHECKLIST_FORBIDDEN": "Bạn không có quyền truy cập danh sách bài tập này",
       "CHECKLIST_DUPLICATE_PROBLEM": "Bài tập này đã có trong danh sách",
       "HISTORY_NOT_FOUND": "Không tìm thấy lịch sử luyện tập",
-      "HISTORY_FORBIDDEN": "Bạn không có quyền truy cập lịch sử này"
+      "HISTORY_FORBIDDEN": "Bạn không có quyền truy cập lịch sử này",
+      "AI_UNAVAILABLE": "Dịch vụ AI hiện tại không khả dụng. Vui lòng thử lại sau.",
+      "AI_INVALID_REQUEST": "Yêu cầu AI không hợp lệ. Vui lòng kiểm tra dữ liệu và thử lại.",
+      "RATE_LIMIT_EXCEEDED": "Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.",
+      "RATE_LIMIT_LLM_EXCEEDED": "Bạn đã đạt giới hạn gọi AI. Vui lòng đợi trước khi gửi tiếp."
     },
+    "retryAfter": "Vui lòng thử lại sau {{seconds}} giây.",
     "network": {
       "connectionError": "Không thể kết nối tới máy chủ, vui lòng kiểm tra kết nối mạng",
       "serverError": "Lỗi máy chủ, vui lòng thử lại sau",

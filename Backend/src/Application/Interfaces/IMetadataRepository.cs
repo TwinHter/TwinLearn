@@ -6,5 +6,5 @@ namespace Application.Interfaces;
 
 public interface IMetadataRepository
 {
-    Task<SolverMetadataDto> GetKbSolverData();
+    Task<SolverMetadataDto?> GetKbSolverData();
 }

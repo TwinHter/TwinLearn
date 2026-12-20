@@ -9,11 +9,13 @@ import {
     Code2,
     Copy,
     ExternalLink,
+    Sparkles,
     Tag,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { AppDialog, CodeBlock, DifficultyBadge } from "./common";
+import AiHelperModal from "./ai-helper-modal";
 import type { Problem } from "../lib/types";
 
 export interface ProblemDetailModalProps {
@@ -29,6 +31,7 @@ export default function ProblemDetailModal({
     const [copiedCode, setCopiedCode] = useState(false);
     const [showSolution, setShowSolution] = useState(false);
     const [showConfirmation, setShowConfirmation] = useState(false);
+    const [showAiHelper, setShowAiHelper] = useState(false);
 
     const copyCode = () => {
         if (problem.solutionCode) {
@@ -47,6 +50,10 @@ export default function ProblemDetailModal({
         setShowConfirmation(false);
     };
 
+    if (showAiHelper) {
+        return <AiHelperModal problem={problem} onClose={() => setShowAiHelper(false)} />;
+    }
+
     return (
         <>
             <AppDialog
@@ -61,6 +68,15 @@ export default function ProblemDetailModal({
                 footer={
                     <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowAiHelper(true)}
+                                className="gap-2"
+                            >
+                                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                                <span>{t("ai.modal.analyzeButton")}</span>
+                            </Button>
                             {problem.link && (
                                 <Button
                                     type="button"

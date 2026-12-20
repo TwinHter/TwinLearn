@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import {
     ArrowRight,
     BookOpen,
@@ -28,7 +29,7 @@ import {
 } from "./common";
 
 export interface LandingPageProps {
-    onOpenAuth: (mode: "login" | "register") => void;
+    onOpenAuth?: (mode: "login" | "register") => void;
 }
 
 const PREVIEW_CODE = `int l = 0, r = n - 1, ans = -1;
@@ -40,6 +41,15 @@ while (l <= r) {
 
 export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     const { t } = useTranslation();
+    const navigate = useNavigate();
+
+    const handleOpenAuth = (mode: "login" | "register") => {
+        if (onOpenAuth) {
+            onOpenAuth(mode);
+            return;
+        }
+        navigate(mode === "login" ? "/login" : "/register");
+    };
 
     const handleSmoothScroll = (
         event: MouseEvent<HTMLAnchorElement>,
@@ -161,7 +171,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => onOpenAuth("login")}
+                            onClick={() => handleOpenAuth("login")}
                             className="hidden sm:inline-flex"
                         >
                             {t("landing.nav.signIn")}
@@ -170,7 +180,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                             type="button"
                             variant="brand"
                             size="sm"
-                            onClick={() => onOpenAuth("register")}
+                            onClick={() => handleOpenAuth("register")}
                             className="rounded-lg font-semibold"
                         >
                             {t("landing.nav.getStarted")}
@@ -222,7 +232,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                                         type="button"
                                         variant="brand"
                                         size="lg"
-                                        onClick={() => onOpenAuth("register")}
+                                        onClick={() => handleOpenAuth("register")}
                                         className="gap-2 rounded-xl font-semibold"
                                     >
                                         <span>
@@ -237,7 +247,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                                         type="button"
                                         variant="outline"
                                         size="lg"
-                                        onClick={() => onOpenAuth("login")}
+                                        onClick={() => handleOpenAuth("login")}
                                         className="rounded-xl"
                                     >
                                         {t("landing.hero.secondaryCta")}
@@ -574,7 +584,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                                     type="button"
                                     variant="brand"
                                     size="lg"
-                                    onClick={() => onOpenAuth("register")}
+                                    onClick={() => handleOpenAuth("register")}
                                     className="gap-2 rounded-xl font-semibold"
                                 >
                                     <span>{t("landing.cta.primary")}</span>
@@ -587,7 +597,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    onClick={() => onOpenAuth("login")}
+                                    onClick={() => handleOpenAuth("login")}
                                     className="rounded-xl"
                                 >
                                     {t("landing.cta.secondary")}

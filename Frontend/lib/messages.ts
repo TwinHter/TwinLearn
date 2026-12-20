@@ -14,6 +14,10 @@ const ERROR_CODE_KEYS = {
     "CHECKLIST.DUPLICATE_PROBLEM": "errors.codes.CHECKLIST_DUPLICATE_PROBLEM",
     "HISTORY.NOT_FOUND": "errors.codes.HISTORY_NOT_FOUND",
     "HISTORY.FORBIDDEN": "errors.codes.HISTORY_FORBIDDEN",
+    "AI.UNAVAILABLE": "errors.codes.AI_UNAVAILABLE",
+    "AI.INVALID_REQUEST": "errors.codes.AI_INVALID_REQUEST",
+    "RATE_LIMIT.EXCEEDED": "errors.codes.RATE_LIMIT_EXCEEDED",
+    "RATE_LIMIT.LLM_EXCEEDED": "errors.codes.RATE_LIMIT_LLM_EXCEEDED",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODE_KEYS;
@@ -51,6 +55,18 @@ export const ERROR_CODES: Readonly<Record<ErrorCode, string>> = {
     },
     get "HISTORY.FORBIDDEN"() {
         return i18n.t(ERROR_CODE_KEYS["HISTORY.FORBIDDEN"]);
+    },
+    get "AI.UNAVAILABLE"() {
+        return i18n.t(ERROR_CODE_KEYS["AI.UNAVAILABLE"]);
+    },
+    get "AI.INVALID_REQUEST"() {
+        return i18n.t(ERROR_CODE_KEYS["AI.INVALID_REQUEST"]);
+    },
+    get "RATE_LIMIT.EXCEEDED"() {
+        return i18n.t(ERROR_CODE_KEYS["RATE_LIMIT.EXCEEDED"]);
+    },
+    get "RATE_LIMIT.LLM_EXCEEDED"() {
+        return i18n.t(ERROR_CODE_KEYS["RATE_LIMIT.LLM_EXCEEDED"]);
     },
 };
 
@@ -119,10 +135,33 @@ interface ApiErrorPayload {
     message?: string;
     error?: string;
     title?: string;
+    retryAfterSeconds?: number;
 }
 
 function isErrorCode(value: string): value is ErrorCode {
     return Object.prototype.hasOwnProperty.call(ERROR_CODE_KEYS, value);
+}
+
+export function isAiApiPath(url = ""): boolean {
+    return url.includes("/ai/") || url.includes("/metadata/");
+}
+
+function getRetryAfterSeconds(error: unknown): number | undefined {
+    if (!isAxiosError<ApiErrorPayload>(error) || error.response?.status !== 429) {
+        return undefined;
+    }
+
+    const bodySeconds = error.response.data?.retryAfterSeconds;
+    const header = error.response.headers["retry-after"];
+    const seconds = bodySeconds ?? (typeof header === "string" || typeof header === "number" ? Number(header) : NaN);
+    if (Number.isFinite(seconds) && seconds > 0) {
+        return Math.ceil(seconds);
+    }
+
+    const retryDate = typeof header === "string" ? Date.parse(header) : NaN;
+    return Number.isFinite(retryDate)
+        ? Math.max(1, Math.ceil((retryDate - Date.now()) / 1000))
+        : undefined;
 }
 
 export function resolveApiErrorMessage(
@@ -131,9 +170,26 @@ export function resolveApiErrorMessage(
 ): string {
     if (isAxiosError(error)) {
         const data = error.response?.data as ApiErrorPayload | undefined;
+        const status = error.response?.status;
+        const url = error.config?.url ?? "";
+        const isAiPath = isAiApiPath(url);
 
+        if (status === 429) {
+            const message = data?.code === "RATE_LIMIT.LLM_EXCEEDED"
+                ? ERROR_CODES["RATE_LIMIT.LLM_EXCEEDED"]
+                : ERROR_CODES["RATE_LIMIT.EXCEEDED"];
+            const retryAfter = getRetryAfterSeconds(error);
+            return retryAfter === undefined
+                ? message
+                : `${message} ${i18n.t("errors.retryAfter", { seconds: retryAfter })}`;
+        }
         if (data?.code && isErrorCode(data.code)) {
             return i18n.t(ERROR_CODE_KEYS[data.code]);
+        }
+        if (status === 503) {
+            return isAiPath
+                ? ERROR_CODES["AI.UNAVAILABLE"]
+                : MESSAGES.network.serverError;
         }
         if (data?.message) {
             return isErrorCode(data.message)
@@ -147,7 +203,6 @@ export function resolveApiErrorMessage(
             return data.title;
         }
 
-        const status = error.response?.status;
         if (status === 401) {
             return MESSAGES.auth.invalidCredentials;
         }
@@ -155,7 +210,9 @@ export function resolveApiErrorMessage(
             return MESSAGES.auth.accountExists;
         }
         if (status && status >= 500) {
-            return MESSAGES.network.serverError;
+            return isAiPath
+                ? ERROR_CODES["AI.UNAVAILABLE"]
+                : MESSAGES.network.serverError;
         }
         if (!error.response) {
             return MESSAGES.network.connectionError;

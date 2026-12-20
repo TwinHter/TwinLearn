@@ -8,6 +8,7 @@ import {
     type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import apiClient from "../lib/axios-client";
 import {
@@ -20,7 +21,7 @@ import {
     type AuthResponse,
     type AuthUser,
 } from "../lib/auth-storage";
-import { MESSAGES } from "../lib/messages";
+import { MESSAGES, resolveApiErrorMessage } from "../lib/messages";
 
 export interface LoginPayload {
     usernameOrEmail: string;
@@ -37,6 +38,8 @@ interface AuthContextValue {
     user: AuthUser | null;
     isAuthenticated: boolean;
     isLoading: boolean;
+    sessionError: string | null;
+    retrySession: () => void;
     login: (payload: LoginPayload) => Promise<void>;
     register: (payload: RegisterPayload) => Promise<void>;
     logout: () => Promise<void>;
@@ -46,10 +49,20 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const queryClient = useQueryClient();
-    const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
+    const [user, setUser] = useState<AuthUser | null>(() =>
+        getAccessToken() ? getStoredUser() : null
+    );
     const [isLoading, setIsLoading] = useState<boolean>(() =>
         Boolean(getAccessToken())
     );
+    const [sessionError, setSessionError] = useState<string | null>(null);
+    const [sessionAttempt, setSessionAttempt] = useState(0);
+
+    const retrySession = useCallback(() => {
+        setSessionError(null);
+        setIsLoading(true);
+        setSessionAttempt((attempt) => attempt + 1);
+    }, []);
 
     useEffect(() => {
         const token = getAccessToken();
@@ -67,10 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setUser(res.data);
                 setStoredUser(res.data);
             })
-            .catch(() => {
+            .catch((error) => {
                 if (cancelled) return;
-                clearAuthStorage();
-                setUser(null);
+                const status = isAxiosError(error) ? error.response?.status : undefined;
+                if (!getAccessToken() || status === 401 || status === 404) {
+                    clearAuthStorage();
+                    setUser(null);
+                } else {
+                    setSessionError(resolveApiErrorMessage(error));
+                }
             })
             .finally(() => {
                 if (!cancelled) {
@@ -81,11 +99,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [sessionAttempt]);
 
     useEffect(() => {
         const handleForceLogout = () => {
             setUser(null);
+            setSessionError(null);
             queryClient.clear();
         };
 
@@ -104,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setAuthSession(response.data);
             queryClient.clear();
             setUser(response.data.user);
+            setSessionError(null);
             toast.success(MESSAGES.auth.loginSuccess);
         },
         [queryClient]
@@ -118,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setAuthSession(response.data);
             queryClient.clear();
             setUser(response.data.user);
+            setSessionError(null);
             toast.success(MESSAGES.auth.registerSuccess);
         },
         [queryClient]
@@ -134,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearAuthStorage();
         queryClient.clear();
         setUser(null);
+        setSessionError(null);
         toast.success(MESSAGES.auth.logoutSuccess);
     }, [queryClient]);
 
@@ -142,11 +164,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             user,
             isAuthenticated: Boolean(user),
             isLoading,
+            sessionError,
+            retrySession,
             login,
             register,
             logout,
         }),
-        [user, isLoading, login, register, logout]
+        [user, isLoading, sessionError, retrySession, login, register, logout]
     );
 
     return (

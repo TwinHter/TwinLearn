@@ -23,6 +23,7 @@ import {
 import { useAnalyzeCode } from "../../hooks/useAiHelper";
 import type { GeminiResponse } from "../../lib/ai-types";
 import type { TaskType } from "../../lib/constants";
+import { resolveApiErrorMessage } from "../../lib/messages";
 
 interface Message {
     id: string;
@@ -36,6 +37,7 @@ interface Message {
 interface ChatErrorState {
     message: string;
     lastPrompt: string;
+    taskType: TaskType;
 }
 
 export default function LlmChatSection() {
@@ -70,7 +72,7 @@ export default function LlmChatSection() {
         setErrorState(null);
     };
 
-    const sendPrompt = async (promptText: string, appendUserMessage: boolean) => {
+    const sendPrompt = async (promptText: string, appendUserMessage: boolean, requestTaskType = taskType) => {
         const trimmed = promptText.trim();
         if (!trimmed || loading) return;
 
@@ -91,7 +93,7 @@ export default function LlmChatSection() {
             const aiResponse: GeminiResponse =
                 await analyzeCodeMutation.mutateAsync({
                     prompt: trimmed,
-                    taskType,
+                    taskType: requestTaskType,
                 });
 
             if (
@@ -110,14 +112,20 @@ export default function LlmChatSection() {
             } else {
                 setErrorState({
                     message:
-                        aiResponse.errorMessage || t("ai.llm.requestFailed"),
+                        aiResponse.errorMessage ||
+                        t("errors.codes.AI_UNAVAILABLE"),
                     lastPrompt: trimmed,
+                    taskType: requestTaskType,
                 });
             }
-        } catch {
+        } catch (err) {
             setErrorState({
-                message: t("ai.llm.connectionError"),
+                message: resolveApiErrorMessage(
+                    err,
+                    t("errors.codes.AI_UNAVAILABLE"),
+                ),
                 lastPrompt: trimmed,
+                taskType: requestTaskType,
             });
         } finally {
             setLoading(false);
@@ -130,7 +138,7 @@ export default function LlmChatSection() {
 
     const handleRetry = () => {
         if (!errorState) return;
-        void sendPrompt(errorState.lastPrompt, false);
+        void sendPrompt(errorState.lastPrompt, false, errorState.taskType);
     };
 
     return (

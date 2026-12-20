@@ -176,6 +176,8 @@ cd src && python -m uvicorn main:app --reload
   dotnet user-secrets set "Cors:AllowedOrigins" "http://localhost:5173,http://127.0.0.1:5173"
   ```
 
+When deploying behind Caddy, configure `ForwardedHeaders__KnownProxies__0` with the proxy's IP, or `ForwardedHeaders__KnownNetworks__0` with a dedicated trusted proxy subnet in CIDR notation. Direct deployments can leave both lists empty. The API uses the verified connection IP for anonymous rate limits.
+
 Start the API:
 
 ```bash

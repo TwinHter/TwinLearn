@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Application.Interfaces;
 using Core.Constants;
 using Core.Models;
@@ -19,37 +20,50 @@ public class KbService_v2(HttpClient httpClient, IConfiguration configuration) :
             content = request,
             context = (string?)null
         };
-        var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/kb", payload);
-        if (!response.IsSuccessStatusCode)
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/kb", payload);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new KbSolver
+                {
+                    Error = $"Error: {response.StatusCode}",
+                    Status = AiStatusType.SYSTEM_FAILED,
+                    Type = -1
+                };
+            }
+
+            var dto = await response.Content.ReadFromJsonAsync<KbTaskSolverResponseDto>();
+
+            if (dto == null || !IsValidStatus(dto.Status))
+            {
+                return new KbSolver
+                {
+                    Error = "KB service returned an invalid response.",
+                    Status = AiStatusType.SYSTEM_FAILED,
+                    Type = -1
+                };
+            }
+
+            return new KbSolver
+            {
+                AnalysisResult = dto.Result ?? "",
+                Error = dto.Error,
+                Status = dto.Status,
+                Type = dto.Type,
+                ProcessingTimeMs = dto.ProcessingTimeMs
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             return new KbSolver
             {
-                Error = $"Error: {response.StatusCode}",
+                Error = $"AI upstream unavailable: {ex.Message}",
                 Status = AiStatusType.SYSTEM_FAILED,
                 Type = -1
             };
         }
-
-        var dto = await response.Content.ReadFromJsonAsync<KbTaskSolverResponseDto>();
-
-        if (dto == null)
-        {
-            return new KbSolver
-            {
-                Error = "KB Service returned null",
-                Status = AiStatusType.SYSTEM_FAILED,
-                Type = -1
-            };
-        }
-
-        return new KbSolver
-        {
-            AnalysisResult = dto.Result ?? "",
-            Error = dto.Error,
-            Status = dto.Status,
-            Type = dto.Type,
-            ProcessingTimeMs = dto.ProcessingTimeMs
-        };
     }
     public async Task<KbFixBug> KbCheckSyntax(string request)
     {
@@ -60,37 +74,52 @@ public class KbService_v2(HttpClient httpClient, IConfiguration configuration) :
             context = (string?)null
         };
 
-        var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/kb", payload);
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync($"{_baseUrl}/kb", payload);
 
-        if (!response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
+            {
+                return new KbFixBug
+                {
+                    SourceCode = request,
+                    Error = $"Error: {response.StatusCode}",
+                    Status = AiStatusType.SYSTEM_FAILED,
+                };
+            }
+
+            var dto = await response.Content.ReadFromJsonAsync<KbSyntaxCheckResponseDto>();
+
+            if (dto == null || !IsValidStatus(dto.Status))
+            {
+                return new KbFixBug
+                {
+                    SourceCode = request,
+                    Error = "KB service returned an invalid response.",
+                    Status = AiStatusType.SYSTEM_FAILED,
+                };
+            }
+
+            return new KbFixBug
+            {
+                SourceCode = request,
+                AnalysisResult = dto.Result ?? "",
+                Error = dto.Error,
+                Status = dto.Status,
+                ProcessingTimeMs = dto.ProcessingTimeMs
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             return new KbFixBug
             {
                 SourceCode = request,
-                Error = $"Error: {response.StatusCode}",
+                Error = $"AI upstream unavailable: {ex.Message}",
                 Status = AiStatusType.SYSTEM_FAILED,
             };
         }
-
-        var dto = await response.Content.ReadFromJsonAsync<KbSyntaxCheckResponseDto>();
-
-        if (dto == null)
-        {
-            return new KbFixBug
-            {
-                SourceCode = request,
-                Error = "KB Service returned null",
-                Status = AiStatusType.SYSTEM_FAILED,
-            };
-        }
-
-        return new KbFixBug
-        {
-            SourceCode = request,
-            AnalysisResult = dto.Result ?? "",
-            Error = dto.Error,
-            Status = dto.Status,
-            ProcessingTimeMs = dto.ProcessingTimeMs
-        };
     }
+
+    private static bool IsValidStatus(string status) =>
+        status is AiStatusType.SUCCESS or AiStatusType.ERROR or AiStatusType.SYSTEM_FAILED;
 }

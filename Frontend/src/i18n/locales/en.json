@@ -26,7 +26,11 @@
     "switchLanguage": "Switch language to {{language}}",
     "languageEn": "English",
     "languageVi": "Vietnamese",
-    "viewDetails": "View details"
+    "viewDetails": "View details",
+    "notFoundTitle": "Page not found",
+    "notFoundDesc": "The page you are looking for does not exist or you do not have access.",
+    "backToHome": "Back to home",
+    "loadingPage": "Loading page..."
   },
   "nav": {
     "brand": "TwinLearn",
@@ -75,6 +79,7 @@
     "switchToRegister": "Sign up now",
     "switchToLogin": "Log in",
     "loadingSession": "Checking your session...",
+    "sessionCheckError": "Could not verify your session",
     "backToLanding": "Back to home",
     "messages": {
       "loginSuccess": "Logged in successfully",
@@ -370,7 +375,9 @@
       "contextPrefix": "Problem context",
       "askPlaceholder": "Ask about this problem...",
       "send": "Send",
-      "emptyState": "Ask a question about this problem to get started."
+      "emptyState": "Ask a question about this problem to get started.",
+      "analyzeButton": "Analyze with AI",
+      "promptHint": "Click below to get an AI-powered breakdown of this problem."
     }
   },
   "difficulty": {
@@ -391,8 +398,13 @@
       "CHECKLIST_FORBIDDEN": "You do not have permission to access this checklist",
       "CHECKLIST_DUPLICATE_PROBLEM": "This problem is already in your checklist",
       "HISTORY_NOT_FOUND": "History entry not found",
-      "HISTORY_FORBIDDEN": "You do not have permission to access this history"
+      "HISTORY_FORBIDDEN": "You do not have permission to access this history",
+      "AI_UNAVAILABLE": "AI service is currently unavailable. Please try again later.",
+      "AI_INVALID_REQUEST": "Invalid AI request. Check your input and try again.",
+      "RATE_LIMIT_EXCEEDED": "Too many requests. Please wait a moment and try again.",
+      "RATE_LIMIT_LLM_EXCEEDED": "AI request limit reached. Please wait before sending another prompt."
     },
+    "retryAfter": "Try again in {{seconds}} seconds.",
     "network": {
       "connectionError": "Unable to connect to the server. Please check your network connection.",
       "serverError": "Server error, please try again later.",

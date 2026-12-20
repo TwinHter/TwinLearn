@@ -6,7 +6,7 @@ namespace Application.Services;
 
 public class MetadataService(IMetadataRepository metadataRepository)
 {
-    public Task<SolverMetadataDto> GetSolverMetadataAsync()
+    public Task<SolverMetadataDto?> GetSolverMetadataAsync()
     {
         return metadataRepository.GetKbSolverData();
     }

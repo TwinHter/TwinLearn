@@ -11,7 +11,7 @@ import {
     setAuthSession,
     type AuthResponse,
 } from "./auth-storage";
-import { MESSAGES } from "./messages";
+import { isAiApiPath, MESSAGES, resolveApiErrorMessage } from "./messages";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -61,12 +61,25 @@ function handleSessionExpired(): void {
     toast.error(MESSAGES.auth.sessionExpired);
 }
 
-async function refreshAccessToken(): Promise<AuthResponse> {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) {
-        throw new Error("Missing refresh token");
-    }
+function notifyRequestError(error: unknown, url = ""): void {
+    const handledLocally = isAiApiPath(url) ||
+        url.includes("/admin/diagnostics") ||
+        url.includes("/auth/login") ||
+        url.includes("/auth/register") ||
+        url.includes("/auth/me");
+    if (handledLocally || !axios.isAxiosError(error)) return;
 
+    const status = error.response?.status;
+    if (status === 429) {
+        toast.error(resolveApiErrorMessage(error));
+    } else if (!error.response) {
+        toast.error(MESSAGES.network.connectionError);
+    } else if (status && status >= 500) {
+        toast.error(MESSAGES.network.serverError);
+    }
+}
+
+async function refreshAccessToken(refreshToken: string): Promise<AuthResponse> {
     const response = await axios.post<AuthResponse>(
         `${NORMALIZED_BASE_URL}/auth/refresh`,
         { refreshToken },
@@ -77,6 +90,9 @@ async function refreshAccessToken(): Promise<AuthResponse> {
         }
     );
 
+    if (getRefreshToken() !== refreshToken) {
+        throw new Error("Session changed during token refresh");
+    }
     setAuthSession(response.data);
     return response.data;
 }
@@ -98,9 +114,20 @@ apiClient.interceptors.response.use(
             originalRequest._retry = true;
 
             if (!refreshPromise) {
-                refreshPromise = refreshAccessToken()
+                const refreshToken = getRefreshToken();
+                if (!refreshToken) {
+                    handleSessionExpired();
+                    return Promise.reject(error);
+                }
+
+                refreshPromise = refreshAccessToken(refreshToken)
                     .catch((refreshError) => {
-                        handleSessionExpired();
+                        const refreshStatus = axios.isAxiosError(refreshError)
+                            ? refreshError.response?.status : undefined;
+                        if (getRefreshToken() === refreshToken &&
+                            (refreshStatus === 400 || refreshStatus === 401 || refreshStatus === 403)) {
+                            handleSessionExpired();
+                        }
                         throw refreshError;
                     })
                     .finally(() => {
@@ -113,22 +140,12 @@ apiClient.interceptors.response.use(
                 originalRequest.headers.Authorization = `Bearer ${authData.accessToken}`;
                 return apiClient(originalRequest);
             } catch (refreshError) {
+                notifyRequestError(refreshError, originalRequest.url);
                 return Promise.reject(refreshError);
             }
         }
 
-        const isDiagnosticsRequest = Boolean(
-            originalRequest?.url?.includes("/admin/diagnostics")
-        );
-
-        if (!isDiagnosticsRequest) {
-            if (!error.response) {
-                toast.error(MESSAGES.network.connectionError);
-            } else if (status && status >= 500) {
-                toast.error(MESSAGES.network.serverError);
-            }
-        }
-
+        notifyRequestError(error, originalRequest?.url);
         return Promise.reject(error);
     }
 );

@@ -10,9 +10,9 @@ public class AiService(IGeminiService geminiService, IKbService kbService)
     {
         var geminiResponse = new GeminiServiceResult();
         if (requestDto.TaskType == AiTaskType.SYNTAX_CHECK_LLM)
-            geminiResponse = await geminiService.CheckSyntaxAsync(requestDto.Prompt);
+            geminiResponse = await geminiService.CheckSyntaxAsync(requestDto.Prompt, requestDto.Context);
         else if (requestDto.TaskType == AiTaskType.TASK_SOLVER_LLM)
-            geminiResponse = await geminiService.TaskSolverAsync(requestDto.Prompt);
+            geminiResponse = await geminiService.TaskSolverAsync(requestDto.Prompt, requestDto.Context);
         else
         {
             return new GeminiResponseDto
@@ -27,7 +27,8 @@ public class AiService(IGeminiService geminiService, IKbService kbService)
             Timestamp = DateTime.UtcNow,
             ModelVersionUsed = geminiResponse.ModelVersionUsed,
             Response = geminiResponse.ResponseText,
-            Status = (geminiResponse.IsSuccess && geminiResponse.ResponseText != string.Empty) ? AiStatusType.SUCCESS : AiStatusType.ERROR,
+            Status = geminiResponse.IsSuccess && !string.IsNullOrWhiteSpace(geminiResponse.ResponseText)
+                ? AiStatusType.SUCCESS : AiStatusType.SYSTEM_FAILED,
             ErrorMessage = geminiResponse.IsSuccess ? null : geminiResponse.ErrorMessage,
             ProcessingTimeMs = geminiResponse.ProcessingTimeMs
         };

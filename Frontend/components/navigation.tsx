@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { NavLink } from "react-router-dom";
 import { BookOpen, CheckSquare, Cpu, Info, ShieldAlert } from "lucide-react";
-import { Button } from "../components/ui/button";
 import {
     Dialog,
     DialogContent,
@@ -10,20 +10,10 @@ import {
 import { useAuth } from "../contexts/auth-context";
 import { cn } from "../lib/utils";
 
-export type PageType =
-    | "introduction"
-    | "checklist"
-    | "problems"
-    | "ai-helper"
-    | "admin-diagnostics";
-
 export interface NavigationProps {
-    currentPage: string;
-    setCurrentPage: (page: PageType) => void;
     isSidebarOpen?: boolean;
     isMobileMenuOpen?: boolean;
     onCloseMobileMenu?: () => void;
-    onToggleSidebar?: () => void;
 }
 
 type NavLabelKey =
@@ -34,27 +24,25 @@ type NavLabelKey =
     | "nav.adminDiagnostics";
 
 interface NavItem {
-    id: PageType;
+    to: string;
     labelKey: NavLabelKey;
     icon: typeof Info;
 }
 
 const NAV_ITEMS: NavItem[] = [
-    { id: "introduction", labelKey: "nav.intro", icon: Info },
-    { id: "problems", labelKey: "nav.problems", icon: BookOpen },
-    { id: "checklist", labelKey: "nav.checklist", icon: CheckSquare },
-    { id: "ai-helper", labelKey: "nav.aiHelper", icon: Cpu },
+    { to: "/intro", labelKey: "nav.intro", icon: Info },
+    { to: "/problems", labelKey: "nav.problems", icon: BookOpen },
+    { to: "/checklist", labelKey: "nav.checklist", icon: CheckSquare },
+    { to: "/ai-helper", labelKey: "nav.aiHelper", icon: Cpu },
 ];
 
 const ADMIN_NAV_ITEM: NavItem = {
-    id: "admin-diagnostics",
+    to: "/admin/diagnostics",
     labelKey: "nav.adminDiagnostics",
     icon: ShieldAlert,
 };
 
 export default function Navigation({
-    currentPage,
-    setCurrentPage,
     isSidebarOpen = true,
     isMobileMenuOpen = false,
     onCloseMobileMenu,
@@ -64,45 +52,41 @@ export default function Navigation({
     const visibleNavItems =
         user?.role === "Admin" ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
 
-    const handleSelect = (page: PageType) => {
-        setCurrentPage(page);
-        onCloseMobileMenu?.();
-    };
-
     const renderNavList = () => (
         <nav
             aria-label={t("nav.navigationLabel")}
             className="flex flex-col gap-1.5 p-3"
         >
-            {visibleNavItems.map(({ id, labelKey, icon: Icon }) => {
-                const isActive = currentPage === id;
-                return (
-                    <Button
-                        key={id}
-                        type="button"
-                        onClick={() => handleSelect(id)}
-                        variant="ghost"
-                        aria-current={isActive ? "page" : undefined}
-                        className={cn(
-                            "group h-10 w-full justify-start gap-3 rounded-xl px-3.5 text-sm transition-colors",
+            {visibleNavItems.map(({ to, labelKey, icon: Icon }) => (
+                <NavLink
+                    key={to}
+                    to={to}
+                    onClick={() => onCloseMobileMenu?.()}
+                    className={({ isActive }) =>
+                        cn(
+                            "group flex h-10 w-full items-center justify-start gap-3 rounded-xl px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                             isActive
                                 ? "bg-primary font-semibold text-primary-foreground shadow-sm hover:bg-primary/95 hover:text-primary-foreground"
                                 : "font-medium text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
-                        )}
-                    >
-                        <Icon
-                            aria-hidden="true"
-                            className={cn(
-                                "h-4 w-4 shrink-0 transition-colors",
-                                isActive
-                                    ? "text-primary-foreground"
-                                    : "text-muted-foreground group-hover:text-foreground"
-                            )}
-                        />
-                        <span className="truncate">{t(labelKey)}</span>
-                    </Button>
-                );
-            })}
+                        )
+                    }
+                >
+                    {({ isActive }) => (
+                        <>
+                            <Icon
+                                aria-hidden="true"
+                                className={cn(
+                                    "h-4 w-4 shrink-0 transition-colors",
+                                    isActive
+                                        ? "text-primary-foreground"
+                                        : "text-muted-foreground group-hover:text-foreground"
+                                )}
+                            />
+                            <span className="truncate">{t(labelKey)}</span>
+                        </>
+                    )}
+                </NavLink>
+            ))}
         </nav>
     );
 

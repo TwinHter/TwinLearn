@@ -19,4 +19,9 @@ public static class ErrorCodes
     public const string HistoryForbidden = "HISTORY.FORBIDDEN";
 
     public const string ConfigJwtSecretInvalid = "CONFIG.JWT_SECRET_INVALID";
+
+    public const string AiUnavailable = "AI.UNAVAILABLE";
+    public const string AiInvalidRequest = "AI.INVALID_REQUEST";
+    public const string RateLimitExceeded = "RATE_LIMIT.EXCEEDED";
+    public const string RateLimitLlmExceeded = "RATE_LIMIT.LLM_EXCEEDED";
 }

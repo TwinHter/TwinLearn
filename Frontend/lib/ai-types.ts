@@ -19,11 +19,11 @@ export interface KbFixBugRequest {
 }
 
 export interface KbFixBugItem {
-    line?: number;
-    level?: string;
+    line?: number | null;
+    level?: string | null;
     message: string;
-    fix?: string;
-    raw?: string;
+    fix?: string | null;
+    raw?: string | null;
 }
 export interface KbFixBugResponse {
     status: AiResponseStatus;

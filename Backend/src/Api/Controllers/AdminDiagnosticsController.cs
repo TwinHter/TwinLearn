@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers;
 
@@ -12,6 +13,7 @@ public record DiagnosticSlowRequest(string? Target = "backend", int? DelayMs = 1
 [ApiController]
 [Route("api/admin/diagnostics")]
 [Authorize(Roles = "Admin")]
+[DisableRateLimiting]
 public class AdminDiagnosticsController : ControllerBase
 {
     private const string PythonClientName = "PythonDiagnostics";

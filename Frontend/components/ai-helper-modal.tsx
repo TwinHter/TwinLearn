@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Check, Copy, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { AppDialog } from "../components/common/app-dialog";
+import { InlineAlert } from "../components/common";
+import { useAnalyzeCode } from "../hooks/useAiHelper";
+import { resolveApiErrorMessage } from "../lib/messages";
 import type { Problem } from "../lib/types";
 
 export interface AiHelperModalProps {
@@ -18,20 +21,60 @@ export default function AiHelperModal({
 }: AiHelperModalProps) {
     const { t, i18n } = useTranslation();
     const [analysis, setAnalysis] = useState<string | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [copied, setCopied] = useState(false);
+    const analyzeCodeMutation = useAnalyzeCode();
 
     const primaryTopic = problem.topics?.[0]?.name ?? t("common.other");
 
     const analyzeCode = async () => {
+        if (loading) return;
         setLoading(true);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        setAnalysis(
-            i18n.language === "vi"
-                ? `## Phân tích bài toán "${problem.title}"\n\n**Hướng tiếp cận:**\nBài toán này vận dụng kiến thức về ${primaryTopic}. Lời giải tối ưu thường chia bài toán lớn thành các bài toán con và kết hợp kết quả hợp lý.\n\n**Độ phức tạp dự kiến:**\n- Thời gian: O(n log n)\n- Bộ nhớ: O(n)\n\n**Các bước thực hiện chính:**\n- Đọc và chuẩn hóa dữ liệu đầu vào\n- Áp dụng thuật toán phù hợp với giới hạn bài toán\n- Kiểm tra biên và xuất kết quả\n\n**Lỗi thường gặp:**\n- Quên xử lý trường hợp đầu vào rỗng hoặc kích thước nhỏ\n- Tràn số nguyên với dữ liệu lớn\n- Lỗi lệch chỉ số (off-by-one) trong vòng lặp`
-                : `## Problem Analysis: "${problem.title}"\n\n**Approach:**\nThis problem builds on ${primaryTopic}. An optimal solution typically breaks the problem into smaller subproblems and combines their results efficiently.\n\n**Expected Complexity:**\n- Time: O(n log n)\n- Space: O(n)\n\n**Key Implementation Steps:**\n- Read and normalize the input data\n- Apply an algorithm suited to the problem constraints\n- Verify edge cases and output the result\n\n**Common Pitfalls:**\n- Missing empty or minimal input edge cases\n- Integer overflow on large inputs\n- Off-by-one errors in loops`
-        );
-        setLoading(false);
+        setErrorMessage(null);
+
+        const responseLanguage =
+            i18n.language === "vi" ? "Vietnamese" : "English";
+        const descriptionText = problem.description?.trim()
+            ? problem.description.trim()
+            : "Not provided";
+        const prompt = [
+            `Analyze this competitive programming problem and respond in ${responseLanguage}.`,
+            `Title: ${problem.title}`,
+            `Topic: ${primaryTopic}`,
+            `Difficulty: ${problem.difficulty}`,
+            `Description: ${descriptionText}`,
+            "Include: approach overview, expected time and space complexity, key implementation steps, and common pitfalls.",
+        ].join("\n");
+
+        try {
+            const aiResponse = await analyzeCodeMutation.mutateAsync({
+                prompt,
+                taskType: "task_solver_llm",
+            });
+
+            if (
+                aiResponse.status === "Success" ||
+                aiResponse.status === "success"
+            ) {
+                const content = aiResponse.response?.trim();
+                if (content) {
+                    setAnalysis(content);
+                } else {
+                    setErrorMessage(t("errors.codes.AI_UNAVAILABLE"));
+                }
+            } else {
+                setErrorMessage(
+                    aiResponse.errorMessage || t("errors.codes.AI_UNAVAILABLE")
+                );
+            }
+        } catch (err) {
+            setErrorMessage(
+                resolveApiErrorMessage(err, t("errors.codes.AI_UNAVAILABLE"))
+            );
+        } finally {
+            setLoading(false);
+        }
     };
 
     const copyAnalysis = () => {
@@ -122,6 +165,17 @@ export default function AiHelperModal({
                 </div>
             }
         >
+            {errorMessage && (
+                <InlineAlert
+                    variant="destructive"
+                    message={errorMessage}
+                    actionLabel={t("common.retry")}
+                    onAction={analyzeCode}
+                    onDismiss={() => setErrorMessage(null)}
+                    className="mb-4"
+                />
+            )}
+
             {!analysis ? (
                 <div className="flex min-h-60 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-subtle/60 px-6 py-10 text-center">
                     <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -131,7 +185,7 @@ export default function AiHelperModal({
                         {t("ai.modal.title")}
                     </h3>
                     <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-                        {t("ai.modal.description")}
+                        {t("ai.modal.promptHint")}
                     </p>
                     <Button
                         type="button"
@@ -155,7 +209,7 @@ export default function AiHelperModal({
                                     className="h-4 w-4"
                                     aria-hidden="true"
                                 />
-                                <span>{t("ai.modal.title")}</span>
+                                <span>{t("ai.modal.analyzeButton")}</span>
                             </>
                         )}
                     </Button>

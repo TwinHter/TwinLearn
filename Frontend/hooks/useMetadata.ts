@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import apiClient from "../lib/axios-client";
 import type { DataType, SolverData, Step } from "../lib/types";
 
@@ -23,7 +24,7 @@ export const useSolverData = () => {
         queryKey: ["kb-solver-metadata"],
         queryFn: async () => {
             const { data: rawData } = await apiClient.get<RawSolverMetadata>(
-                "/metadata/kb-solver",
+                "/proxy/metadata/kb-solver",
             );
 
             const mappedData: SolverData = {
@@ -56,6 +57,7 @@ export const useSolverData = () => {
             return mappedData;
         },
         staleTime: 1000 * 60 * 5, // Cache 5 phút
-        retry: 1,
+        retry: (failureCount, error) =>
+            failureCount < 1 && !(isAxiosError(error) && error.response?.status === 429),
     });
 };

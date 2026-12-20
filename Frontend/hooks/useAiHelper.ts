@@ -14,11 +14,22 @@ import type {
     ParsedSolverAnalysis,
 } from "../lib/ai-types";
 
+function isKbFixBugItem(value: unknown): value is KbFixBugItem {
+    if (typeof value !== "object" || value === null) return false;
+
+    const item = value as Record<string, unknown>;
+    return typeof item.message === "string" &&
+        (item.line == null || typeof item.line === "number") &&
+        (item.level == null || typeof item.level === "string") &&
+        (item.fix == null || typeof item.fix === "string") &&
+        (item.raw == null || typeof item.raw === "string");
+}
+
 export function useAnalyzeCode() {
     return useMutation({
         mutationFn: async (request: GeminiRequest) => {
             const { data } = await apiClient.post<GeminiResponse>(
-                "/ai/gemini",
+                "/proxy/ai/gemini",
                 request,
             );
             return data;
@@ -27,34 +38,23 @@ export function useAnalyzeCode() {
 }
 
 export function useKbFixBug() {
-    // Đổi AnalysisParsedResult -> ParsedFixBugAnalysis
     return useMutation<ParsedFixBugAnalysis, Error, KbFixBugRequest>({
         mutationFn: async (request: KbFixBugRequest) => {
             const { data } = await apiClient.post<KbFixBugResponse>(
-                "/ai/kb-fix-bug",
+                "/proxy/ai/kb-fix-bug",
                 request,
             );
 
-            try {
-                console.log("Raw AI Response:", data);
-                const parsedResult = JSON.parse(
-                    data.analysisResult,
-                ) as KbFixBugItem[];
-                return {
-                    ...data,
-                    analysisResult: parsedResult,
-                    error: data.error,
-                } as ParsedFixBugAnalysis;
-            } catch (error) {
-                console.error("Lỗi parse JSON từ AI Response:", error);
-                return {
-                    status: "SystemFailed",
-                    raw_log: data.analysisResult || "Lỗi Server",
-                    error: data.error,
-                    createdAt: data.createdAt,
-                    processingTimeMs: data.processingTimeMs,
-                } as ParsedFixBugAnalysis;
+            if (data.status !== "Success" && data.status !== "Error") {
+                throw new Error("KB syntax analysis failed");
             }
+
+            const parsedResult: unknown = JSON.parse(data.analysisResult);
+            if (!Array.isArray(parsedResult) || !parsedResult.every(isKbFixBugItem)) {
+                throw new Error("Invalid KB syntax analysis response");
+            }
+
+            return { ...data, analysisResult: parsedResult };
         },
         onError: (error) => {
             console.error("Lỗi khi gọi API FixBug:", error);
@@ -66,39 +66,24 @@ export function useKbSolver() {
     return useMutation<ParsedSolverAnalysis, Error, KbSolverRequest>({
         mutationFn: async (payload: KbSolverRequest) => {
             const { data } = await apiClient.post<KbSolverResponse>(
-                "/ai/kb-solver",
+                "/proxy/ai/kb-solver",
                 payload,
             );
 
-            try {
-                console.log("Raw Solver AI Response:", data);
-                let steps: { id: string; description: string }[] = [];
-
-                try {
-                    const parsed = JSON.parse(data.analysisResult);
-                    if (Array.isArray(parsed)) {
-                        steps = parsed;
-                    }
-                } catch { /* ignore invalid JSON */ }
-                console.log("Parsed Steps:", steps);
-
-                return {
-                    ...data,
-                    processingTimeMs: data.processingTimeMs,
-                    createdAt: data.createdAt,
-                    type: payload.type,
-                    steps,
-                    error: data.error,
-                } as ParsedSolverAnalysis;
-            } catch {
-                return {
-                    status: "SystemFailed",
-                    type: payload.type,
-                    error: "Lỗi phân tích kết quả từ AI",
-                    createdAt: data.createdAt,
-                    processingTimeMs: data.processingTimeMs,
-                } as ParsedSolverAnalysis;
+            if (data.status !== "Success" && data.status !== "Error") {
+                throw new Error("KB solver failed");
             }
+
+            let steps: ParsedSolverAnalysis["steps"] = [];
+            if (payload.type === 1 && data.status === "Success") {
+                const parsed: unknown = JSON.parse(data.analysisResult);
+                if (!Array.isArray(parsed) || !parsed.every(step => step && typeof step.id === "string" && typeof step.description === "string")) {
+                    throw new Error("Invalid KB solver response");
+                }
+                steps = parsed;
+            }
+
+            return { ...data, type: payload.type, steps };
         },
         onError: (error) => {
             console.error("Solver API Error:", error);

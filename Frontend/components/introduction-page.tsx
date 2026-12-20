@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import {
     ArrowRight,
     BookOpen,
@@ -18,14 +19,9 @@ import {
 } from "../components/ui/card";
 import { PageContainer } from "./common";
 
-interface IntroductionPageProps {
-    onNavigate: (page: "checklist" | "problems" | "ai-helper") => void;
-}
-
-export default function IntroductionPage({
-    onNavigate,
-}: IntroductionPageProps) {
+export default function IntroductionPage() {
     const { t } = useTranslation();
+    const navigate = useNavigate();
 
     const features = [
         {
@@ -87,7 +83,7 @@ export default function IntroductionPage({
                     <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                         <Button
                             type="button"
-                            onClick={() => onNavigate("problems")}
+                            onClick={() => navigate("/problems")}
                             variant="brand"
                             size="lg"
                             className="gap-2 rounded-xl font-semibold"
@@ -97,7 +93,7 @@ export default function IntroductionPage({
                         </Button>
                         <Button
                             type="button"
-                            onClick={() => onNavigate("checklist")}
+                            onClick={() => navigate("/checklist")}
                             variant="outline"
                             size="lg"
                             className="rounded-xl"
@@ -190,7 +186,7 @@ export default function IntroductionPage({
                     <div className="flex flex-wrap justify-center gap-3 pt-1">
                         <Button
                             type="button"
-                            onClick={() => onNavigate("problems")}
+                            onClick={() => navigate("/problems")}
                             size="lg"
                             className="gap-2 rounded-xl bg-card font-semibold text-foreground shadow-sm hover:bg-card/90"
                         >
@@ -199,7 +195,7 @@ export default function IntroductionPage({
                         </Button>
                         <Button
                             type="button"
-                            onClick={() => onNavigate("ai-helper")}
+                            onClick={() => navigate("/ai-helper")}
                             size="lg"
                             variant="outline"
                             className="rounded-xl border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"

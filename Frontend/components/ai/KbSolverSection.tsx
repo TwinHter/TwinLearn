@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { BookOpen, Puzzle } from "lucide-react";
 import { Card } from "../ui/card";
 import {
+    InlineAlert,
     SegmentedTabs,
     StateMessage,
     type SegmentedTabOption,
@@ -13,6 +14,7 @@ import {
 import { useSolverData } from "../../hooks/useMetadata";
 import { useKbSolver } from "../../hooks/useAiHelper";
 import type { Step } from "../../lib/types";
+import { resolveApiErrorMessage } from "../../lib/messages";
 
 import KbSolverHeader from "./KbSolverHeader";
 import SolverModeGuide from "./SolverModeGuide";
@@ -42,12 +44,16 @@ export default function KbSolverSection() {
         data: kbData,
         isLoading: isLoadingMeta,
         isError: isErrorMeta,
+        error: metadataError,
         refetch: refetchMeta,
     } = useSolverData();
     const {
         mutate: callSolver,
         data: aiResult,
         isPending: isAnalyzing,
+        isError: isSolverError,
+        error: solverError,
+        variables: solverRequest,
         reset: resetSolver,
     } = useKbSolver();
 
@@ -97,7 +103,7 @@ export default function KbSolverSection() {
     };
 
     const handleAutoSolve = () => {
-        if (selectedInputs.length === 0 || !selectedOutputId) return;
+        if (isAnalyzing || selectedInputs.length === 0 || !selectedOutputId) return;
         callSolver({
             type: 1,
             initial_state: selectedInputs,
@@ -107,7 +113,7 @@ export default function KbSolverSection() {
     };
 
     const handleValidate = () => {
-        if (selectedInputs.length === 0 || !selectedOutputId) return;
+        if (isAnalyzing || selectedInputs.length === 0 || !selectedOutputId) return;
         callSolver({
             type: 2,
             initial_state: selectedInputs,
@@ -131,7 +137,7 @@ export default function KbSolverSection() {
             <StateMessage
                 variant="error"
                 title={t("ai.kbSolver.errorTitle")}
-                description={t("ai.kbSolver.errorDesc")}
+                description={resolveApiErrorMessage(metadataError, t("ai.kbSolver.errorDesc"))}
                 actionLabel={t("common.retry")}
                 onAction={() => {
                     void refetchMeta();
@@ -165,6 +171,17 @@ export default function KbSolverSection() {
                         ariaLabel={t("ai.kbSolver.modeLabel")}
                         className="w-fit"
                     />
+
+                    {isSolverError && (
+                        <InlineAlert
+                            title={t("ai.kbSolver.errorTitle")}
+                            message={resolveApiErrorMessage(solverError, t("errors.codes.AI_UNAVAILABLE"))}
+                            actionLabel={t("common.retry")}
+                            onAction={() => {
+                                if (solverRequest && !isAnalyzing) callSolver(solverRequest);
+                            }}
+                        />
+                    )}
 
                     <Card className="flex min-h-[420px] flex-1 flex-col overflow-hidden">
                         {mode === "guide" ? (

@@ -23,11 +23,12 @@ import { Badge } from "../ui/badge";
 import { CodeBlock, CodeTextarea, InlineAlert } from "../common";
 import { useKbFixBug } from "../../hooks/useAiHelper";
 import type { KbFixBugItem } from "../../lib/ai-types";
+import { resolveApiErrorMessage } from "../../lib/messages";
 
 export default function KbFixBugSection() {
     const { t, i18n } = useTranslation();
     const [code, setCode] = useState<string>("");
-    const { mutate, isPending, isError, data: result } = useKbFixBug();
+    const { mutate, isPending, isError, error, data: result } = useKbFixBug();
 
     const handleAnalyze = () => {
         if (!code.trim() || isPending) return;
@@ -127,7 +128,7 @@ export default function KbFixBugSection() {
                 <InlineAlert
                     variant="destructive"
                     title={t("ai.kbFixBug.errorBanner")}
-                    message={t("errors.network.serverError")}
+                    message={resolveApiErrorMessage(error, t("errors.codes.AI_UNAVAILABLE"))}
                     actionLabel={t("common.retry")}
                     onAction={handleAnalyze}
                 />
